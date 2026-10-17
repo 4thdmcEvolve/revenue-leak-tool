@@ -6,9 +6,6 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  console.log('SYNTHESIZE FUNCTION HIT');
-  console.log('API KEY PRESENT:', !!process.env.ANTHROPIC_API_KEY);
-  console.log('API KEY LENGTH:', process.env.ANTHROPIC_API_KEY ? process.env.ANTHROPIC_API_KEY.length : 0);
 
   const {
     clientName, clientBiz, topNames,
