@@ -10,8 +10,13 @@ export default async function handler(req, res) {
   const {
     clientName, clientBiz, topNames,
     conservativeAnnual, broaderAnnual, mode,
-    responseSpeed, referralAsk, reviewStrength
-  } = req.body;
+    responseSpeed, referralAsk, reviewStrength, code
+  } = req.body || {};
+
+  // The page checks the access code, but this endpoint spends AI credit, so it checks too.
+  const validCode = process.env.ACCESS_CODE;
+  if (!validCode) return res.status(500).json({ success: false, error: 'Server configuration error. Contact brandon@4thdmc.com.' });
+  if (String(code || '').trim() !== validCode) return res.status(401).json({ success: false, error: 'Incorrect access code.' });
 
   const prompt = `You are a senior business consultant for 4THDMC | EVOLVE LLC. You are in a paid Begin engagement session with ${clientName} from ${clientBiz}. Write a short consultant interpretation paragraph (3-4 sentences) based on these revenue leak audit results. Be direct and specific. Do not use hype language. Do not make guarantees. Use words like "estimated" and "suggests." Reference the top leaks by name and dollar amount. End with one sentence identifying the single highest-priority fix.
 

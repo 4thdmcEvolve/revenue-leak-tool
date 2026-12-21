@@ -449,6 +449,7 @@ var assumptions = {
 };
 
 var ACCESS_CODE_VALIDATED = false;
+var ENTERED_CODE = '';
 
 function checkAccess() {
   var entered = document.getElementById('access-code-input').value.trim();
@@ -470,6 +471,7 @@ function checkAccess() {
   .then(function(data) {
     if (data.success) {
       ACCESS_CODE_VALIDATED = true;
+      ENTERED_CODE = entered;
       document.getElementById('key-gate').style.display = 'none';
       document.getElementById('client-bar').style.display = 'block';
       document.getElementById('main-content').style.display = 'block';
@@ -692,6 +694,7 @@ async function generateSynthesis(r, sorted, topThree) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        code: ENTERED_CODE,
         clientName, clientBiz, topNames,
         conservativeAnnual: fmtExact(r.conservativeAnnual),
         broaderAnnual: fmtExact(r.broaderAnnual),
