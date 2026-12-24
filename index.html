@@ -136,6 +136,7 @@ body{font-family:'Inter',sans-serif;background:#f4f3f0;color:#1a1a1a;min-height:
 .footer{text-align:center;margin-top:2rem;font-size:11px;color:#bbb}
 
 @media print{
+  .no-print{display:none!important}
   body{background:#fff;padding:0}
   .key-gate,.assumption-bar,.calc-wrap,.actions,.notes-card,.client-bar{display:none!important}
   .card,.leak-card,.totals-card,.synthesis-card,.priority-card{break-inside:avoid}
@@ -383,6 +384,7 @@ body{font-family:'Inter',sans-serif;background:#f4f3f0;color:#1a1a1a;min-height:
     <div class="synthesis-card" id="synthesis-card" style="display:none">
       <div class="synthesis-label">CONSULTANT INTERPRETATION</div>
       <div class="synthesis-text" id="synthesis-text"></div>
+      <div id="synthesis-note" class="no-print" role="status" style="font-size:12px;color:#8a5a00;margin-top:8px"></div>
     </div>
 
     <div class="priority-card" id="priority-card" style="display:none">
@@ -705,9 +707,13 @@ async function generateSynthesis(r, sorted, topThree) {
       })
     });
     var data = await res.json();
-    document.getElementById('synthesis-text').textContent = (data.success && data.text) ? data.text : fallback;
+    if (!data.success || !data.text) throw new Error(data.error || 'No text came back');
+    document.getElementById('synthesis-text').textContent = data.text;
+    document.getElementById('synthesis-note').textContent = '';
   } catch(e) {
+    // Say so on screen, so a standard summary is never mistaken for the AI's reading.
     document.getElementById('synthesis-text').textContent = fallback;
+    document.getElementById('synthesis-note').textContent = 'The AI interpretation did not load, so this is the standard summary. Click Run Revenue Leak Audit to try again.';
   }
 
   document.getElementById('ai-loader').style.display = 'none';
