@@ -1,3 +1,34 @@
+// Seconds this function may run. The newer model thinks before it answers.
+export const config = { maxDuration: 300 };
+
+// The newer model's thinking counts toward its limit, so the limit is higher than the reply needs.
+// The older model only runs if the newer one turns the request down.
+const MODELS = [
+  { model: 'claude-sonnet-5-6', max_tokens: 8000 },
+  { model: 'claude-sonnet-4-6', max_tokens: 700 }
+];
+
+async function askClaude(prompt) {
+  for (const [i, m] of MODELS.entries()) {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ ...m, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await r.json().catch(() => ({}));
+    const turnedDown = [400, 403, 404].includes(r.status) || (r.ok && data.stop_reason === 'refusal');
+    if (turnedDown && i < MODELS.length - 1) {
+      console.error(m.model + ' turned the request down, using the older model:', data.error?.message || data.stop_reason || r.status);
+      continue;
+    }
+    if (!r.ok) throw new Error('AI service returned ' + r.status + ': ' + (data.error?.message || 'no detail'));
+    if (data.stop_reason === 'refusal') throw new Error('AI declined the request');
+    if (data.stop_reason === 'max_tokens') throw new Error('AI response was cut off');
+    // Replies can start with a thinking block, so pick out the text by type.
+    return (data.content || []).filter(b => b.type === 'text').map(b => b.text || '').join('');
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -34,24 +65,7 @@ Referral ask frequency: ${clip(referralAsk, 60)}
 Review strength: ${clip(reviewStrength, 60)}`;
 
   try {
-    const anthropicRes = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01'
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-6',
-        max_tokens: 700,
-        messages: [{ role: 'user', content: prompt }]
-      })
-    });
-
-    const data = await anthropicRes.json().catch(() => ({}));
-    if (!anthropicRes.ok) throw new Error('AI service returned ' + anthropicRes.status + ': ' + (data.error?.message || 'no detail'));
-    if (data.stop_reason === 'max_tokens') throw new Error('AI response was cut off');
-    const text = (data.content || []).map(b => b.text || '').join('').trim();
+    const text = (await askClaude(prompt)).trim();
     if (!text) throw new Error('AI response was empty');
 
     return res.status(200).json({ success: true, text });
